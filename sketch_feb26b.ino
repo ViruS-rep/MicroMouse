@@ -20,13 +20,11 @@
 #define echopinL 26
 
 long durationF, distanceF, durationR, distanceR, durationL, distanceL;
-float pos = 0;
-float eprev = 0;
-float prevT = 0;
-float Kp = 1.5;
+float Kp = 15;
 float Kd = 0;
 short base_A = 70;
 short base_B = 70;
+float error = 0;
 
 
 
@@ -73,7 +71,6 @@ void setup() {
 
 void loop() {
 
-  float error = 0;
   distanceF = wallFront();
   
   distanceR = wallRight();
@@ -92,12 +89,12 @@ void loop() {
   //   turnRight();
   // }
   if (wallFront() > 25) {
-    PID_moveForward(distanceR, distanceL, &error);
-    delay(10);
+    PID_moveForward(distanceR, distanceL);
+    delay(2);
   }
-  if (wallFront() < 25) {
+  if (wallFront() < 30) {
     stopMotors();
-    delay(1000);
+    delay(10000);
     }
   }
 
@@ -267,16 +264,16 @@ void stopMotors() {
 
   Serial.println("Motors Stopped.");
 }
-short PID_correction(float wallRight, float wallLeft, float *error) {
-  float curr_error = wallLeft - wallRight-1.6;
-  float derivative = curr_error - *error;
+short PID_correction(float wallRight, float wallLeft) {
+  float curr_error = wallLeft - wallRight;
+  float derivative = curr_error - error;
   short correction = (short )(Kp * (curr_error) + Kd * derivative);
-  *error = curr_error;
+  error = curr_error;
   Serial.print(correction);
   return correction;
 }
-void PID_moveForward(float wallRight, float wallLeft, float *error) {
-  short correction = PID_correction(wallRight, wallLeft, error);
+void PID_moveForward(float wallRight, float wallLeft) {
+  short correction = PID_correction(wallRight, wallLeft);
   base_B = constrain(base_B - correction, 45, 120);
   base_A = constrain(base_A + correction, 45, 120);
   moveForward(base_A, base_B);
