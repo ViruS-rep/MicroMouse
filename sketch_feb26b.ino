@@ -23,8 +23,10 @@ long durationF, distanceF, durationR, distanceR, durationL, distanceL;
 float pos = 0;
 float eprev = 0;
 float prevT = 0;
-float Kp = 0.1;
+float Kp = 1.5;
 float Kd = 0;
+short base_A = 70;
+short base_B = 70;
 
 
 
@@ -70,27 +72,35 @@ void setup() {
 }
 
 void loop() {
-  short base_A = 70;
-  short base_B = 70;
-  float error = 0;
-  //  distanceF = wallFront();
-  //  delay(50);
-  //  distanceR = wallRight();
-  //  delay(50);
-  //  distanceL = wallLeft();
-  //  delay(50);
-  //  PID_moveForward(&base_A, &base_B , distanceR ,distanceL,&error);
-  if (encoder1_count <= 3000)
 
-  {
-    moveForward(70, 70);
-    delay(20);
-  } else {
-    stopMotors();
-    delay(500);
-    turnRight();
+  float error = 0;
+  distanceF = wallFront();
+  
+  distanceR = wallRight();
+  
+  distanceL = wallLeft();
+  
+  //  PID_moveForward(&base_A, &base_B , distanceR ,distanceL,&error);
+  // if (encoder1_count <= 3000)
+
+  // {
+  //   moveForward(70, 70);
+  //   delay(20);
+  // } else {
+  //   stopMotors();
+  //   delay(500);
+  //   turnRight();
+  // }
+  if (wallFront() > 25) {
+    PID_moveForward(distanceR, distanceL, &error);
+    delay(10);
   }
-}
+  if (wallFront() < 25) {
+    stopMotors();
+    delay(1000);
+    }
+  }
+
 void turnRight() {
   // Reset encoder counts before turning
   encoder1_count = 0;
@@ -119,8 +129,39 @@ void turnRight() {
   }
 
   stopMotors();  // Stop after turn is complete
-  delay(500);    // Small delay for stability
+  delay(100);    // Small delay for stability
 }
+void turnLeft() {
+  // Reset encoder counts before turning
+  encoder1_count = 0;
+  encoder2_count = 0;
+
+  int targetCount = 300;  // Adjust based on actual turning needs
+
+  // Keep turning until encoder counts reach the target
+  while (encoder1_count < targetCount && encoder2_count < targetCount) {
+    if (encoder1_count < targetCount) {
+      moveBackward(0, 70);
+      delay(2);
+    }  // Left motor moves backward
+    if (encoder2_count < targetCount) {
+      moveForward(70, 0);  // Right motor moves forward
+      delay(2);
+    }  // Small delay to prevent CPU overuse
+  }
+  while (encoder1_count < targetCount) {
+    moveBackward(0, 70);
+    delay(2);
+  }  // Left motor moves backward
+  while (encoder2_count < targetCount) {
+    moveForward(70, 0);  // Right motor moves forward
+    delay(2);
+  }
+
+  stopMotors();  // Stop after turn is complete
+  delay(100);    // Small delay for stability
+}
+
 
 long wallRight() {
   long duration;
@@ -227,15 +268,16 @@ void stopMotors() {
   Serial.println("Motors Stopped.");
 }
 short PID_correction(float wallRight, float wallLeft, float *error) {
-  float curr_error = wallLeft - wallRight;
+  float curr_error = wallLeft - wallRight-1.6;
   float derivative = curr_error - *error;
-  float correction = Kp * (*error) + Kd * derivative;
+  short correction = (short )(Kp * (curr_error) + Kd * derivative);
   *error = curr_error;
+  Serial.print(correction);
   return correction;
 }
-void PID_moveForward(short *base_A, short *base_B, float wallRight, float wallLeft, float *error) {
-  float correction = PID_correction(wallRight, wallLeft, error);
-  *base_B = *base_B - correction;
-  *base_A = *base_A + correction;
-  moveForward(*base_A, *base_B);
+void PID_moveForward(float wallRight, float wallLeft, float *error) {
+  short correction = PID_correction(wallRight, wallLeft, error);
+  base_B = constrain(base_B - correction, 45, 120);
+  base_A = constrain(base_A + correction, 45, 120);
+  moveForward(base_A, base_B);
 }
